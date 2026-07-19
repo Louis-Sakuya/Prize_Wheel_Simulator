@@ -16,11 +16,12 @@ import {
   MAX_SPIN_DURATION_MS,
   MIN_SPIN_DURATION_MS,
   normalizeAngle,
-  spinsForDuration,
+  sampleSpinParams,
 } from '../engine/angles'
 import { consumePrizeStock, totalPrizeStock } from '../engine/inventory'
 import { preparePrizes, selectPrizeIndex } from '../engine/probability'
-import { playTick, startSpin } from '../engine/spin'
+import { playTick } from '../engine/audio'
+import { startSpin } from '../engine/spin'
 import { loadState, saveState } from '../storage/localStore'
 import type {
   HistoryEntry,
@@ -411,12 +412,13 @@ export function WheelProvider({ children }: { children: ReactNode }) {
     const person = inputs.find((n) => n.id === winnerSector.id)
     if (!person?.id) return
 
+    const { extraSpins, durationMs } = sampleSpinParams(durationRef.current)
     const { finalRotation } = computeTargetRotation(
       winnerSector.angleStart,
       winnerSector.angleEnd,
       nameRotationRef.current,
       Math.random,
-      spinsForDuration(durationRef.current),
+      extraSpins,
     )
 
     dispatch({ type: 'SET_NAME_SPINNING', spinning: true })
@@ -426,7 +428,7 @@ export function WheelProvider({ children }: { children: ReactNode }) {
     cancelNameRef.current = startSpin({
       from: nameRotationRef.current,
       to: finalRotation,
-      durationMs: durationRef.current,
+      durationMs,
       onUpdate: (rotation) => {
         dispatch({ type: 'SET_NAME_ROTATION', rotation })
         const local = localAngleUnderPointer(rotation)
@@ -435,11 +437,12 @@ export function WheelProvider({ children }: { children: ReactNode }) {
           lastNameBoundaryRef.current !== -1 &&
           lastNameBoundaryRef.current !== boundaryIndex
         ) {
-          playTick(mutedRef.current)
-          dispatch({ type: 'SET_NAME_POINTER_NUDGE', nudge: 10 })
-          window.setTimeout(() => {
-            dispatch({ type: 'SET_NAME_POINTER_NUDGE', nudge: 0 })
-          }, 60)
+          if (playTick(mutedRef.current)) {
+            dispatch({ type: 'SET_NAME_POINTER_NUDGE', nudge: 10 })
+            window.setTimeout(() => {
+              dispatch({ type: 'SET_NAME_POINTER_NUDGE', nudge: 0 })
+            }, 60)
+          }
         }
         lastNameBoundaryRef.current = boundaryIndex
       },
@@ -468,12 +471,13 @@ export function WheelProvider({ children }: { children: ReactNode }) {
     const winner = currentPrizes[index]
     if (!winner) return
 
+    const { extraSpins, durationMs } = sampleSpinParams(durationRef.current)
     const { finalRotation } = computeTargetRotation(
       winner.angleStart,
       winner.angleEnd,
       prizeRotationRef.current,
       Math.random,
-      spinsForDuration(durationRef.current),
+      extraSpins,
     )
 
     dispatch({ type: 'SET_PRIZE_SPINNING', spinning: true })
@@ -483,7 +487,7 @@ export function WheelProvider({ children }: { children: ReactNode }) {
     cancelPrizeRef.current = startSpin({
       from: prizeRotationRef.current,
       to: finalRotation,
-      durationMs: durationRef.current,
+      durationMs,
       onUpdate: (rotation) => {
         dispatch({ type: 'SET_PRIZE_ROTATION', rotation })
         const local = localAngleUnderPointer(rotation)
@@ -492,11 +496,12 @@ export function WheelProvider({ children }: { children: ReactNode }) {
           lastPrizeBoundaryRef.current !== -1 &&
           lastPrizeBoundaryRef.current !== boundaryIndex
         ) {
-          playTick(mutedRef.current)
-          dispatch({ type: 'SET_PRIZE_POINTER_NUDGE', nudge: 10 })
-          window.setTimeout(() => {
-            dispatch({ type: 'SET_PRIZE_POINTER_NUDGE', nudge: 0 })
-          }, 60)
+          if (playTick(mutedRef.current)) {
+            dispatch({ type: 'SET_PRIZE_POINTER_NUDGE', nudge: 10 })
+            window.setTimeout(() => {
+              dispatch({ type: 'SET_PRIZE_POINTER_NUDGE', nudge: 0 })
+            }, 60)
+          }
         }
         lastPrizeBoundaryRef.current = boundaryIndex
       },

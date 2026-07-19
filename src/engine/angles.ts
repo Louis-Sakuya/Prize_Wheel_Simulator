@@ -11,14 +11,14 @@ export const TWO_PI = Math.PI * 2
 export const POINTER_OFFSET = 0
 
 /** Extra full spins before landing (scaled by duration at call sites). */
-export const BASE_SPINS = 5
+export const BASE_SPINS = 10
 
 /** Keep landing point away from sector edges (fraction of sector width). */
 export const EDGE_PADDING_RATIO = 0.08
 
-export const MIN_SPIN_DURATION_MS = 3000
-export const MAX_SPIN_DURATION_MS = 12000
-export const DEFAULT_SPIN_DURATION_MS = 10000
+export const MIN_SPIN_DURATION_MS = 10000
+export const MAX_SPIN_DURATION_MS = 32000
+export const DEFAULT_SPIN_DURATION_MS = 20000
 
 /** Longer duration → more full rotations for a convincing slowdown. */
 export function spinsForDuration(durationMs: number): number {
@@ -26,7 +26,43 @@ export function spinsForDuration(durationMs: number): number {
     1,
     Math.max(0, (durationMs - MIN_SPIN_DURATION_MS) / (MAX_SPIN_DURATION_MS - MIN_SPIN_DURATION_MS)),
   )
-  return Math.round(4 + t * 6) // 4 … 10
+  return Math.round(20 + t * 8) // 4 … 10
+}
+
+function randomIntInclusive(
+  min: number,
+  max: number,
+  random: () => number = Math.random,
+): number {
+  const lo = Math.ceil(min)
+  const hi = Math.floor(max)
+  return lo + Math.floor(random() * (hi - lo + 1))
+}
+
+export interface SpinSample {
+  extraSpins: number
+  durationMs: number
+}
+
+/**
+ * Per-spin jitter for visual variety (does not affect prize probability).
+ * - extraSpins: base from duration ± random offset, min 3
+ * - durationMs: base × [0.85, 1.15), clamped to min/max
+ */
+export function sampleSpinParams(
+  baseDurationMs: number,
+  random: () => number = Math.random,
+): SpinSample {
+  const baseSpins = spinsForDuration(baseDurationMs)
+  const extraSpins = Math.max(3, baseSpins + randomIntInclusive(-1, 10, random))
+  const durationMs = Math.min(
+    MAX_SPIN_DURATION_MS,
+    Math.max(
+      MIN_SPIN_DURATION_MS,
+      Math.round(baseDurationMs * (0.85 + random() * 0.3)),
+    ),
+  )
+  return { extraSpins, durationMs }
 }
 
 export function normalizeAngle(radians: number): number {

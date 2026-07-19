@@ -45,29 +45,4 @@ export function startSpin(options: SpinControllerOptions): () => void {
   }
 }
 
-/** Short click via Web Audio API (no asset files). */
-export function playTick(muted: boolean): void {
-  if (muted) return
-  try {
-    const Ctx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-    const ctx = new Ctx()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.type = 'square'
-    osc.frequency.value = 880
-    gain.gain.value = 0.04
-    osc.connect(gain)
-    gain.connect(ctx.destination)
-    const t = ctx.currentTime
-    osc.start(t)
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.04)
-    osc.stop(t + 0.05)
-    osc.onended = () => {
-      void ctx.close()
-    }
-  } catch {
-    // Ignore audio failures (autoplay policy, etc.)
-  }
-}
+export { playTick } from './audio'

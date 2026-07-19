@@ -1,9 +1,39 @@
 import { useEffect, useRef, useState } from 'react'
 import { toCanvasAngle } from '../engine/angles'
+import { assignSectorColors } from '../engine/sectorColors'
 import type { PrizeItem } from '../types/prize'
 
-const DEFAULT_COLORS = ['#d94f3d', '#2f8f7a', '#e8a23a', '#3d6bb3']
-const NAME_COLORS = ['#3d6bb3', '#2f8f7a', '#c47a3a', '#8b5a9e', '#d94f3d', '#4a8f6a']
+/** Visually distinct sector palette (prize wheel). */
+const DEFAULT_COLORS = [
+  '#d94f3d',
+  '#2f8f7a',
+  '#e8a23a',
+  '#3d6bb3',
+  '#c45c26',
+  '#5a9e4b',
+  '#b33d6b',
+  '#2a7c8c',
+  '#8b6914',
+  '#d4783a',
+  '#1f6b5c',
+  '#6d5a8f',
+]
+
+/** Visually distinct sector palette (name wheel). */
+const NAME_COLORS = [
+  '#3d6bb3',
+  '#2f8f7a',
+  '#c47a3a',
+  '#8b5a9e',
+  '#d94f3d',
+  '#4a8f6a',
+  '#d4a017',
+  '#2a7c8c',
+  '#b33d6b',
+  '#5a7f3a',
+  '#c45c26',
+  '#4f6fa8',
+]
 
 export function drawWheel(
   ctx: CanvasRenderingContext2D,
@@ -38,6 +68,8 @@ export function drawWheel(
     return
   }
 
+  const sectorColors = assignSectorColors(prizes.length, colors)
+
   prizes.forEach((prize, index) => {
     const start = toCanvasAngle(prize.angleStart)
     const end = toCanvasAngle(prize.angleEnd)
@@ -46,7 +78,7 @@ export function drawWheel(
     ctx.moveTo(cx, cy)
     ctx.arc(cx, cy, radius, start, end, false)
     ctx.closePath()
-    ctx.fillStyle = colors[index % colors.length]!
+    ctx.fillStyle = sectorColors[index]!
     ctx.fill()
     ctx.strokeStyle = 'rgba(26, 18, 16, 0.35)'
     ctx.lineWidth = 2
