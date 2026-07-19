@@ -1,0 +1,185 @@
+import { useEffect, useRef, useState } from 'react'
+import { toCanvasAngle } from '../engine/angles'
+import type { PrizeItem } from '../types/prize'
+
+const DEFAULT_COLORS = ['#d94f3d', '#2f8f7a', '#e8a23a', '#3d6bb3']
+const NAME_COLORS = ['#3d6bb3', '#2f8f7a', '#c47a3a', '#8b5a9e', '#d94f3d', '#4a8f6a']
+
+export function drawWheel(
+  ctx: CanvasRenderingContext2D,
+  prizes: PrizeItem[],
+  size: number,
+  colors: string[] = DEFAULT_COLORS,
+): void {
+  const dpr = window.devicePixelRatio || 1
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, size, size)
+
+  const cx = size / 2
+  const cy = size / 2
+  const radius = size / 2 - 8
+
+  ctx.beginPath()
+  ctx.arc(cx, cy, radius + 4, 0, Math.PI * 2)
+  ctx.fillStyle = '#f0d7a8'
+  ctx.fill()
+
+  if (prizes.length === 0) {
+    ctx.beginPath()
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+    ctx.fillStyle = '#3a2822'
+    ctx.fill()
+    ctx.fillStyle = '#c4a99a'
+    ctx.font = '600 16px Outfit, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('暂无项目', cx, cy)
+    return
+  }
+
+  prizes.forEach((prize, index) => {
+    const start = toCanvasAngle(prize.angleStart)
+    const end = toCanvasAngle(prize.angleEnd)
+
+    ctx.beginPath()
+    ctx.moveTo(cx, cy)
+    ctx.arc(cx, cy, radius, start, end, false)
+    ctx.closePath()
+    ctx.fillStyle = colors[index % colors.length]!
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(26, 18, 16, 0.35)'
+    ctx.lineWidth = 2
+    ctx.stroke()
+
+    const mid = (prize.angleStart + prize.angleEnd) / 2
+    const canvasMid = toCanvasAngle(mid)
+    const labelRadius = radius * 0.62
+
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(canvasMid)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = '#fffaf3'
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'
+    ctx.shadowBlur = 4
+
+    const maxWidth = radius * 0.42
+    let fontSize = Math.min(
+      22,
+      Math.max(12, (prize.angleEnd - prize.angleStart) * radius * 0.12),
+    )
+    ctx.font = `700 ${fontSize}px Outfit, sans-serif`
+
+    let text = prize.name
+    while (ctx.measureText(text).width > maxWidth && fontSize > 10) {
+      fontSize -= 1
+      ctx.font = `700 ${fontSize}px Outfit, sans-serif`
+    }
+    if (ctx.measureText(text).width > maxWidth) {
+      while (ctx.measureText(`${text}…`).width > maxWidth && text.length > 1) {
+        text = text.slice(0, -1)
+      }
+      text = `${text}…`
+    }
+
+    ctx.fillText(text, labelRadius, 0)
+    ctx.restore()
+  })
+
+  ctx.beginPath()
+  ctx.arc(cx, cy, radius * 0.12, 0, Math.PI * 2)
+  ctx.fillStyle = '#1a1210'
+  ctx.fill()
+  ctx.strokeStyle = '#f0d7a8'
+  ctx.lineWidth = 3
+  ctx.stroke()
+}
+
+interface WheelViewProps {
+  items: PrizeItem[]
+  rotation: number
+  pointerNudge: number
+  /** Preferred max diameter; actual size follows container width. */
+  maxSize?: number
+  colors?: string[]
+}
+
+export function WheelView({
+  items,
+  rotation,
+  pointerNudge,
+  maxSize = 560,
+  colors = DEFAULT_COLORS,
+}: WheelViewProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const hostRef = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState(Math.min(420, maxSize))
+
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host) return
+
+    const update = () => {
+      const w = host.clientWidth
+      const next = Math.max(220, Math.min(maxSize, Math.floor(w)))
+      setSize(next)
+    }
+
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(host)
+    return () => ro.disconnect()
+  }, [maxSize])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const dpr = window.devicePixelRatio || 1
+    canvas.width = size * dpr
+    canvas.height = size * dpr
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    drawWheel(ctx, items, size, colors)
+  }, [items, size, colors])
+
+  return (
+    <div ref={hostRef} className="relative mx-auto w-full">
+      <div
+        className="absolute left-1/2 top-0 z-10"
+        style={{
+          transform: `translateX(-50%) translateY(-4px) rotate(${pointerNudge}deg)`,
+          transition: pointerNudge === 0 ? 'transform 120ms ease-out' : 'none',
+        }}
+        aria-hidden
+      >
+        <div
+          className="h-0 w-0 border-l-[14px] border-r-[14px] border-t-[28px] border-l-transparent border-r-transparent"
+          style={{ borderTopColor: 'var(--accent-hot)' }}
+        />
+        <div
+          className="mx-auto -mt-1 h-3 w-3 rounded-full"
+          style={{ background: 'var(--accent)' }}
+        />
+      </div>
+
+      <div
+        className="mx-auto mt-6 aspect-square"
+        style={{
+          width: size,
+          maxWidth: '100%',
+          transform: `rotate(${rotation}rad)`,
+          willChange: 'transform',
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          className="h-full w-full drop-shadow-2xl"
+          style={{ width: size, height: size, maxWidth: '100%' }}
+        />
+      </div>
+    </div>
+  )
+}
+
+export { NAME_COLORS, DEFAULT_COLORS }
