@@ -130,7 +130,7 @@ export function ControlPanel() {
 
       {state.prizeFreeSpinning && (
         <p className="text-center text-sm text-amber-200">
-          转动中 — 点击「停止」后减速并随机开奖
+          转动中 — 点击「停止」后开奖
         </p>
       )}
       {!state.pendingPerson && !state.prizeSpinning && (

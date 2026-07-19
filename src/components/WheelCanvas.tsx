@@ -78,6 +78,11 @@ export function drawWheel(
       )
     : assignSectorColors(prizes.length, colors)
 
+  const sectorCount = prizes.length
+  // Global scale: more slices → smaller base type (keeps labels inside the rim).
+  const countScale = Math.min(1, 10 / (6 + sectorCount * 0.55))
+  const baseFontCap = Math.max(8, Math.min(22, radius * 0.055 * (0.85 + countScale)))
+
   prizes.forEach((prize, index) => {
     const start = toCanvasAngle(prize.angleStart)
     const end = toCanvasAngle(prize.angleEnd)
@@ -89,27 +94,52 @@ export function drawWheel(
     ctx.fillStyle = sectorColors[index]!
     ctx.fill()
     ctx.strokeStyle = 'rgba(26, 18, 16, 0.35)'
-    ctx.lineWidth = 2
+    ctx.lineWidth = Math.max(1, 2 * countScale)
     ctx.stroke()
+
+    const sectorAngle = prize.angleEnd - prize.angleStart
+    // Skip labels on extremely thin slices (unreadable / will overflow).
+    if (sectorAngle * radius < 10) return
 
     const mid = (prize.angleStart + prize.angleEnd) / 2
     const canvasMid = toCanvasAngle(mid)
-    const labelRadius = radius * 0.62
+
+    // Text sits along the radius; keep outer edge inside the rim.
+    const rimPad = Math.max(6, radius * 0.05)
+    const maxWidth = Math.min(
+      radius * (0.28 + 0.14 * countScale),
+      radius - rimPad - radius * 0.2,
+    )
+    const labelRadius = Math.min(
+      radius * (0.58 + 0.08 * countScale),
+      radius - rimPad - maxWidth * 0.5,
+    )
+
+    // Tangential budget ≈ arc length at label radius.
+    const arcLen = sectorAngle * labelRadius
+    const maxFontByArc = arcLen * 0.72
+    const minFont = sectorCount > 36 ? 6 : sectorCount > 20 ? 7 : 8
+    let fontSize = Math.min(
+      baseFontCap,
+      maxFontByArc,
+      Math.max(minFont, sectorAngle * radius * 0.22 * countScale),
+    )
+    fontSize = Math.max(minFont, fontSize)
 
     ctx.save()
+    // Clip to wheel so no glyph can paint past the rim.
+    ctx.beginPath()
+    ctx.arc(cx, cy, radius - 1, 0, Math.PI * 2)
+    ctx.clip()
+
     ctx.translate(cx, cy)
     ctx.rotate(canvasMid)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillStyle = '#fffaf3'
     ctx.shadowColor = 'rgba(0,0,0,0.45)'
-    ctx.shadowBlur = 4
+    ctx.shadowBlur = fontSize < 10 ? 2 : 4
 
-    const maxWidth = radius * 0.42
-    let fontSize = Math.min(
-      22,
-      Math.max(11, (prize.angleEnd - prize.angleStart) * radius * 0.12),
-    )
     ctx.font = `700 ${fontSize}px Outfit, sans-serif`
 
     // Split unit slices: label name only (stock shown in panel)
@@ -118,8 +148,8 @@ export function drawWheel(
         ? ` ×${prize.probability}`
         : ''
     let text = `${prize.name}${qtySuffix}`
-    while (ctx.measureText(text).width > maxWidth && fontSize > 10) {
-      fontSize -= 1
+    while (ctx.measureText(text).width > maxWidth && fontSize > minFont) {
+      fontSize -= 0.5
       ctx.font = `700 ${fontSize}px Outfit, sans-serif`
     }
     if (ctx.measureText(text).width > maxWidth) {
@@ -131,10 +161,13 @@ export function drawWheel(
       ) {
         base = base.slice(0, -1)
       }
-      text = `${base}…${suffix}`
+      text = base.length > 0 ? `${base}…${suffix}` : suffix.trim()
     }
 
-    ctx.fillText(text, labelRadius, 0)
+    // Still too wide at min font → drop label rather than overflow.
+    if (text && ctx.measureText(text).width <= maxWidth * 1.02) {
+      ctx.fillText(text, labelRadius, 0)
+    }
     ctx.restore()
   })
 
