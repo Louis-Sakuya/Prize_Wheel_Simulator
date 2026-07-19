@@ -34,6 +34,8 @@ interface WheelState {
   prizeInputs: PrizeInput[]
   nameInputs: NameInput[]
   probabilityMode: ProbabilityMode
+  /** 抽中后是否扣减库存 */
+  consumeStock: boolean
   history: HistoryEntry[]
   muted: boolean
   spinDurationMs: number
@@ -47,6 +49,7 @@ interface WheelState {
   lastWinner: PrizeItem | null
   lastPersonName: string | null
   showWinModal: boolean
+  showNameModal: boolean
 }
 
 type Action =
@@ -77,6 +80,7 @@ type Action =
     }
   | { type: 'CLEAR_PENDING_PERSON' }
   | { type: 'CLOSE_MODAL' }
+  | { type: 'CLOSE_NAME_MODAL' }
   | { type: 'CLEAR_HISTORY' }
 
 function createId(): string {
@@ -137,7 +141,10 @@ function reducer(state: WheelState, action: Action): WheelState {
           id: createId(),
           probability: Math.max(1, Math.round(item.probability)),
         })),
-        probabilityMode: 'custom',
+        // 预设可声明 mode；未声明则默认按数量加权
+        probabilityMode: preset.mode ?? 'custom',
+        // 缺省扣减库存；consumeStock: false 表示抽中不减
+        consumeStock: preset.consumeStock !== false,
       }
     }
     case 'ADD_NAME': {
@@ -207,6 +214,7 @@ function reducer(state: WheelState, action: Action): WheelState {
         nameSpinning: false,
         nameInputs: action.remaining,
         pendingPerson: action.person,
+        showNameModal: true,
         namePointerNudge: 0,
       }
     case 'PRIZE_SPIN_DONE':
@@ -218,6 +226,7 @@ function reducer(state: WheelState, action: Action): WheelState {
         lastWinner: action.winner,
         lastPersonName: action.personName,
         showWinModal: true,
+        showNameModal: false,
         history: [action.historyEntry, ...state.history].slice(0, 100),
         prizePointerNudge: 0,
       }
@@ -225,6 +234,8 @@ function reducer(state: WheelState, action: Action): WheelState {
       return { ...state, pendingPerson: null }
     case 'CLOSE_MODAL':
       return { ...state, showWinModal: false }
+    case 'CLOSE_NAME_MODAL':
+      return { ...state, showNameModal: false }
     case 'CLEAR_HISTORY':
       return { ...state, history: [] }
     default:
@@ -253,6 +264,7 @@ interface WheelContextValue {
   spinPrize: () => void
   spinName: () => void
   closeModal: () => void
+  closeNameModal: () => void
   clearHistory: () => void
 }
 
@@ -264,6 +276,7 @@ function createInitialState(): WheelState {
     prizeInputs: saved.prizes,
     nameInputs: saved.names,
     probabilityMode: saved.probabilityMode,
+    consumeStock: saved.consumeStock !== false,
     history: saved.history,
     muted: saved.muted,
     spinDurationMs: saved.spinDurationMs ?? DEFAULT_SPIN_DURATION_MS,
@@ -277,6 +290,7 @@ function createInitialState(): WheelState {
     lastWinner: null,
     lastPersonName: null,
     showWinModal: false,
+    showNameModal: false,
   }
 }
 
@@ -299,6 +313,7 @@ export function WheelProvider({ children }: { children: ReactNode }) {
   const nameRotationRef = useRef(state.nameRotation)
   const durationRef = useRef(state.spinDurationMs)
   const pendingRef = useRef(state.pendingPerson)
+  const consumeStockRef = useRef(state.consumeStock)
 
   useEffect(() => {
     mutedRef.current = state.muted
@@ -315,6 +330,9 @@ export function WheelProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     pendingRef.current = state.pendingPerson
   }, [state.pendingPerson])
+  useEffect(() => {
+    consumeStockRef.current = state.consumeStock
+  }, [state.consumeStock])
 
   useEffect(() => {
     saveState({
@@ -322,6 +340,7 @@ export function WheelProvider({ children }: { children: ReactNode }) {
       names: state.nameInputs,
       history: state.history,
       probabilityMode: state.probabilityMode,
+      consumeStock: state.consumeStock,
       muted: state.muted,
       spinDurationMs: state.spinDurationMs,
     })
@@ -330,6 +349,7 @@ export function WheelProvider({ children }: { children: ReactNode }) {
     state.nameInputs,
     state.history,
     state.probabilityMode,
+    state.consumeStock,
     state.muted,
     state.spinDurationMs,
   ])
@@ -482,7 +502,9 @@ export function WheelProvider({ children }: { children: ReactNode }) {
       },
       onComplete: (rotation) => {
         dispatch({ type: 'SET_PRIZE_ROTATION', rotation: normalizeAngle(rotation) })
-        const nextPrizes = consumePrizeStock(prizeInputsRef.current, winner.id)
+        const nextPrizes = consumeStockRef.current
+          ? consumePrizeStock(prizeInputsRef.current, winner.id)
+          : prizeInputsRef.current
         const entry: HistoryEntry = {
           id: createId(),
           time: Date.now(),
@@ -535,6 +557,7 @@ export function WheelProvider({ children }: { children: ReactNode }) {
       spinPrize,
       spinName,
       closeModal: () => dispatch({ type: 'CLOSE_MODAL' }),
+      closeNameModal: () => dispatch({ type: 'CLOSE_NAME_MODAL' }),
       clearHistory: () => dispatch({ type: 'CLEAR_HISTORY' }),
     }),
     [

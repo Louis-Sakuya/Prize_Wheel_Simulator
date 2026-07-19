@@ -29,6 +29,13 @@ export interface Preset {
   presetId: string
   presetName: string
   items: PrizeInput[]
+  /** 套用时的概率模式；缺省为 custom（按数量加权） */
+  mode?: ProbabilityMode
+  /**
+   * 抽中后是否扣减库存（减 1，到 0 移除）。
+   * true / 缺省：减库存；false：不减，可反复抽到同一奖项。
+   */
+  consumeStock?: boolean
 }
 
 export interface NamePreset {
@@ -52,6 +59,8 @@ export interface PersistedState {
   names: NameInput[]
   history: HistoryEntry[]
   probabilityMode: ProbabilityMode
+  /** 当前是否在抽中后扣减库存 */
+  consumeStock: boolean
   muted: boolean
   spinDurationMs: number
 }

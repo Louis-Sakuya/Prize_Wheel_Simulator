@@ -18,7 +18,7 @@ export const EDGE_PADDING_RATIO = 0.08
 
 export const MIN_SPIN_DURATION_MS = 3000
 export const MAX_SPIN_DURATION_MS = 12000
-export const DEFAULT_SPIN_DURATION_MS = 6000
+export const DEFAULT_SPIN_DURATION_MS = 10000
 
 /** Longer duration → more full rotations for a convincing slowdown. */
 export function spinsForDuration(durationMs: number): number {

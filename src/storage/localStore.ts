@@ -28,6 +28,7 @@ const DEFAULT_STATE: PersistedState = {
   })),
   history: [],
   probabilityMode: 'custom',
+  consumeStock: true,
   muted: false,
   spinDurationMs: DEFAULT_SPIN_DURATION_MS,
 }
@@ -96,6 +97,7 @@ export function loadState(): PersistedState {
       names: names.length > 0 ? names : DEFAULT_STATE.names,
       history,
       probabilityMode,
+      consumeStock: parsed.consumeStock !== false,
       muted: Boolean(parsed.muted),
       spinDurationMs: clampDuration(parsed.spinDurationMs),
     }

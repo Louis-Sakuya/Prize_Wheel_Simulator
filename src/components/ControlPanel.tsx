@@ -37,14 +37,24 @@ export function ControlPanel() {
         <div>
           <h2 className="text-xl font-bold tracking-tight sm:text-2xl">奖品轮盘</h2>
           <p className="mt-0.5 text-xs sm:text-sm" style={{ color: 'var(--text-muted)' }}>
-            数量即库存 · 抽中减 1 · 为 0 移除
+            {state.consumeStock
+              ? '抽中减库存 · 到 0 移除'
+              : '抽中不减库存 · 可重复中奖'}
           </p>
         </div>
         <p className="shrink-0 text-xs tabular-nums" style={{ color: 'var(--text-muted)' }}>
-          库存{' '}
-          <span className="font-bold" style={{ color: 'var(--accent)' }}>
-            {totalStock}
-          </span>
+          {state.consumeStock ? (
+            <>
+              库存{' '}
+              <span className="font-bold" style={{ color: 'var(--accent)' }}>
+                {totalStock}
+              </span>
+            </>
+          ) : (
+            <span className="font-semibold" style={{ color: '#5ba8d8' }}>
+              不减库存
+            </span>
+          )}
         </p>
       </div>
 
@@ -55,8 +65,38 @@ export function ControlPanel() {
           pointerNudge={state.prizePointerNudge}
           maxSize={560}
           colors={DEFAULT_COLORS}
+          showQuantity={state.consumeStock || state.probabilityMode === 'custom'}
         />
       </div>
+
+      {prizes.length > 0 && (state.consumeStock || state.probabilityMode === 'custom') && (
+        <div
+          className="flex flex-wrap gap-1.5 rounded-xl px-2.5 py-2"
+          style={{ background: 'rgba(26, 18, 16, 0.45)' }}
+        >
+          {prizes.map((prize) => (
+            <span
+              key={prize.id}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold"
+              style={{ background: 'var(--bg-elevated)' }}
+              title={prize.name}
+            >
+              <span className="max-w-[7rem] truncate">{prize.name}</span>
+              <span className="tabular-nums" style={{ color: 'var(--accent)' }}>
+                ×{prize.probability}
+              </span>
+            </span>
+          ))}
+          {state.consumeStock && (
+            <span
+              className="ml-auto self-center text-xs tabular-nums"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              合计 {totalStock} 份
+            </span>
+          )}
+        </div>
+      )}
 
       <button
         type="button"

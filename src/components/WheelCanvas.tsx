@@ -10,6 +10,7 @@ export function drawWheel(
   prizes: PrizeItem[],
   size: number,
   colors: string[] = DEFAULT_COLORS,
+  showQuantity = false,
 ): void {
   const dpr = window.devicePixelRatio || 1
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -71,16 +72,23 @@ export function drawWheel(
     )
     ctx.font = `700 ${fontSize}px Outfit, sans-serif`
 
-    let text = prize.name
+    const qtySuffix =
+      showQuantity && prize.probability > 0 ? ` ×${prize.probability}` : ''
+    let text = `${prize.name}${qtySuffix}`
     while (ctx.measureText(text).width > maxWidth && fontSize > 10) {
       fontSize -= 1
       ctx.font = `700 ${fontSize}px Outfit, sans-serif`
     }
     if (ctx.measureText(text).width > maxWidth) {
-      while (ctx.measureText(`${text}…`).width > maxWidth && text.length > 1) {
-        text = text.slice(0, -1)
+      const suffix = qtySuffix
+      let base = prize.name
+      while (
+        ctx.measureText(`${base}…${suffix}`).width > maxWidth &&
+        base.length > 1
+      ) {
+        base = base.slice(0, -1)
       }
-      text = `${text}…`
+      text = `${base}…${suffix}`
     }
 
     ctx.fillText(text, labelRadius, 0)
@@ -103,6 +111,8 @@ interface WheelViewProps {
   /** Preferred max diameter; actual size follows container width. */
   maxSize?: number
   colors?: string[]
+  /** Show remaining stock as "×N" on each sector label. */
+  showQuantity?: boolean
 }
 
 export function WheelView({
@@ -111,6 +121,7 @@ export function WheelView({
   pointerNudge,
   maxSize = 560,
   colors = DEFAULT_COLORS,
+  showQuantity = false,
 }: WheelViewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
@@ -140,8 +151,8 @@ export function WheelView({
     canvas.height = size * dpr
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    drawWheel(ctx, items, size, colors)
-  }, [items, size, colors])
+    drawWheel(ctx, items, size, colors, showQuantity)
+  }, [items, size, colors, showQuantity])
 
   return (
     <div ref={hostRef} className="relative mx-auto w-full">
