@@ -79,9 +79,9 @@ export function drawWheel(
     : assignSectorColors(prizes.length, colors)
 
   const sectorCount = prizes.length
-  // Global scale: more slices → smaller base type (keeps labels inside the rim).
-  const countScale = Math.min(1, 10 / (6 + sectorCount * 0.55))
-  const baseFontCap = Math.max(8, Math.min(22, radius * 0.055 * (0.85 + countScale)))
+  // Mild count dampening — prefer large type; rim/arc clamps do the hard work.
+  const countScale = Math.min(1, 16 / (8 + sectorCount * 0.28))
+  const baseFontCap = Math.max(10, Math.min(28, radius * 0.078 * (0.95 + countScale * 0.35)))
 
   prizes.forEach((prize, index) => {
     const start = toCanvasAngle(prize.angleStart)
@@ -99,32 +99,28 @@ export function drawWheel(
 
     const sectorAngle = prize.angleEnd - prize.angleStart
     // Skip labels on extremely thin slices (unreadable / will overflow).
-    if (sectorAngle * radius < 10) return
+    if (sectorAngle * radius < 8) return
 
     const mid = (prize.angleStart + prize.angleEnd) / 2
     const canvasMid = toCanvasAngle(mid)
 
     // Text sits along the radius; keep outer edge inside the rim.
-    const rimPad = Math.max(6, radius * 0.05)
+    const rimPad = Math.max(5, radius * 0.04)
     const maxWidth = Math.min(
-      radius * (0.28 + 0.14 * countScale),
-      radius - rimPad - radius * 0.2,
+      radius * (0.38 + 0.12 * countScale),
+      radius - rimPad - radius * 0.16,
     )
     const labelRadius = Math.min(
-      radius * (0.58 + 0.08 * countScale),
+      radius * 0.66,
       radius - rimPad - maxWidth * 0.5,
     )
 
-    // Tangential budget ≈ arc length at label radius.
+    // Tangential budget ≈ arc length at label radius (glyphs ≈ square).
     const arcLen = sectorAngle * labelRadius
-    const maxFontByArc = arcLen * 0.72
-    const minFont = sectorCount > 36 ? 6 : sectorCount > 20 ? 7 : 8
-    let fontSize = Math.min(
-      baseFontCap,
-      maxFontByArc,
-      Math.max(minFont, sectorAngle * radius * 0.22 * countScale),
-    )
-    fontSize = Math.max(minFont, fontSize)
+    const maxFontByArc = arcLen * 0.95
+    const minFont = sectorCount > 40 ? 7 : sectorCount > 24 ? 8 : 9
+    // Start large; shrink only when width/arc actually requires it.
+    let fontSize = Math.min(baseFontCap, Math.max(minFont, maxFontByArc))
 
     ctx.save()
     // Clip to wheel so no glyph can paint past the rim.
