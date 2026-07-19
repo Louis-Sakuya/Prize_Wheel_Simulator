@@ -151,13 +151,13 @@ export function WheelView({
   items,
   rotation,
   pointerNudge,
-  maxSize = 560,
+  maxSize = 400,
   colors = DEFAULT_COLORS,
   showQuantity = false,
 }: WheelViewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState(Math.min(420, maxSize))
+  const [size, setSize] = useState(Math.min(360, maxSize))
 
   useEffect(() => {
     const host = hostRef.current
@@ -165,14 +165,27 @@ export function WheelView({
 
     const update = () => {
       const w = host.clientWidth
-      const next = Math.max(220, Math.min(maxSize, Math.floor(w)))
+      const parent = host.parentElement
+      // Cap by flex parent height so wheels fit 14" laptop viewports (~768–900px).
+      const availableH = parent?.clientHeight
+        ? parent.clientHeight - 36
+        : window.innerHeight * 0.42
+      const next = Math.max(
+        200,
+        Math.min(maxSize, Math.floor(w), Math.floor(availableH)),
+      )
       setSize(next)
     }
 
     update()
     const ro = new ResizeObserver(update)
     ro.observe(host)
-    return () => ro.disconnect()
+    if (host.parentElement) ro.observe(host.parentElement)
+    window.addEventListener('resize', update)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', update)
+    }
   }, [maxSize])
 
   useEffect(() => {

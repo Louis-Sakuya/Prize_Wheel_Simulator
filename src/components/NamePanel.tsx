@@ -27,11 +27,11 @@ export function NamePanel() {
   }
 
   return (
-    <section className="flex h-full flex-col gap-3">
-      <div className="flex items-end justify-between gap-2">
+    <section className="flex h-full min-h-0 flex-col gap-2">
+      <div className="flex shrink-0 items-end justify-between gap-2">
         <div>
-          <h2 className="text-xl font-bold tracking-tight sm:text-2xl">人名轮盘</h2>
-          <p className="mt-0.5 text-xs sm:text-sm" style={{ color: 'var(--text-muted)' }}>
+          <h2 className="text-lg font-bold tracking-tight sm:text-xl">人名轮盘</h2>
+          <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
             平分 · 抽中移除 · 先抽人再抽奖
           </p>
         </div>
@@ -45,7 +45,7 @@ export function NamePanel() {
           items={nameSectors}
           rotation={state.nameRotation}
           pointerNudge={state.namePointerNudge}
-          maxSize={560}
+          maxSize={400}
           colors={NAME_COLORS}
         />
       </div>
@@ -54,7 +54,7 @@ export function NamePanel() {
         type="button"
         onClick={spinName}
         disabled={!canSpinName}
-        className="w-full rounded-xl px-4 py-3.5 text-lg font-extrabold tracking-wide text-[#1a1210] shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:active:scale-100"
+        className="w-full shrink-0 rounded-xl px-4 py-2.5 text-base font-extrabold tracking-wide text-[#1a1210] shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:active:scale-100"
         style={{
           background: 'linear-gradient(135deg, #5ba8d8, #3d6bb3)',
         }}
@@ -77,6 +77,7 @@ export function NamePanel() {
         </div>
       )}
 
+      <div className="shrink-0">
       <CollapsibleSettings title="人名设置">
         <div>
           <label className="mb-2 block text-sm font-semibold">人名预设</label>
@@ -139,6 +140,7 @@ export function NamePanel() {
           ))}
         </ul>
       </CollapsibleSettings>
+      </div>
     </section>
   )
 }

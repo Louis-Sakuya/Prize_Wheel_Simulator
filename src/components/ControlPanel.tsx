@@ -32,11 +32,11 @@ export function ControlPanel() {
   }
 
   return (
-    <section className="flex h-full flex-col gap-3">
-      <div className="flex items-end justify-between gap-2">
+    <section className="flex h-full min-h-0 flex-col gap-2">
+      <div className="flex shrink-0 items-end justify-between gap-2">
         <div>
-          <h2 className="text-xl font-bold tracking-tight sm:text-2xl">奖品轮盘</h2>
-          <p className="mt-0.5 text-xs sm:text-sm" style={{ color: 'var(--text-muted)' }}>
+          <h2 className="text-lg font-bold tracking-tight sm:text-xl">奖品轮盘</h2>
+          <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
             {state.consumeStock
               ? '抽中减库存 · 到 0 移除'
               : '抽中不减库存 · 可重复中奖'}
@@ -63,7 +63,7 @@ export function ControlPanel() {
           items={prizes}
           rotation={state.prizeRotation}
           pointerNudge={state.prizePointerNudge}
-          maxSize={560}
+          maxSize={400}
           colors={DEFAULT_COLORS}
           showQuantity={state.consumeStock || state.probabilityMode === 'custom'}
         />
@@ -102,7 +102,7 @@ export function ControlPanel() {
         type="button"
         onClick={spinPrize}
         disabled={!canSpinPrize}
-        className="w-full rounded-xl px-4 py-3.5 text-lg font-extrabold tracking-wide text-[#1a1210] shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:active:scale-100"
+        className="w-full shrink-0 rounded-xl px-4 py-2.5 text-base font-extrabold tracking-wide text-[#1a1210] shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:active:scale-100"
         style={{
           background: 'linear-gradient(135deg, var(--accent), var(--accent-hot))',
         }}
@@ -117,6 +117,7 @@ export function ControlPanel() {
         <p className="text-center text-sm text-amber-300">奖品库存已空，请展开设置添加</p>
       )}
 
+      <div className="shrink-0">
       <CollapsibleSettings title="奖品设置">
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm font-semibold">概率模式</span>
@@ -259,6 +260,7 @@ export function ControlPanel() {
           })}
         </ul>
       </CollapsibleSettings>
+      </div>
     </section>
   )
 }
