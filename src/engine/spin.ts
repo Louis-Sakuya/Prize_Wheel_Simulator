@@ -46,3 +46,37 @@ export function startSpin(options: SpinControllerOptions): () => void {
 }
 
 export { playTick } from './audio'
+
+export interface FreeSpinOptions {
+  from: number
+  /** Angular velocity in rad/s */
+  velocity?: number
+  onUpdate: (rotation: number) => void
+}
+
+/**
+ * Continuous free spin until cancelled (for manual-stop prize wheel).
+ */
+export function startFreeSpin(options: FreeSpinOptions): () => void {
+  const velocity = options.velocity ?? 14
+  let rotation = options.from
+  let last = performance.now()
+  let rafId = 0
+  let cancelled = false
+
+  const frame = (now: number) => {
+    if (cancelled) return
+    const dt = Math.min(0.05, (now - last) / 1000)
+    last = now
+    rotation += velocity * dt
+    options.onUpdate(rotation)
+    rafId = requestAnimationFrame(frame)
+  }
+
+  rafId = requestAnimationFrame(frame)
+
+  return () => {
+    cancelled = true
+    cancelAnimationFrame(rafId)
+  }
+}

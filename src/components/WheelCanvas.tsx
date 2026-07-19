@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { toCanvasAngle } from '../engine/angles'
-import { assignSectorColors } from '../engine/sectorColors'
+import { assignColorsBySourceId, assignSectorColors } from '../engine/sectorColors'
 import type { PrizeItem } from '../types/prize'
 
 /** Visually distinct sector palette (prize wheel). */
@@ -68,7 +68,15 @@ export function drawWheel(
     return
   }
 
-  const sectorColors = assignSectorColors(prizes.length, colors)
+  const hasSharedSources = prizes.some(
+    (p, i) => prizes.findIndex((q) => q.sourceId === p.sourceId) !== i,
+  )
+  const sectorColors = hasSharedSources
+    ? assignColorsBySourceId(
+        prizes.map((p) => p.sourceId),
+        colors,
+      )
+    : assignSectorColors(prizes.length, colors)
 
   prizes.forEach((prize, index) => {
     const start = toCanvasAngle(prize.angleStart)
@@ -100,12 +108,15 @@ export function drawWheel(
     const maxWidth = radius * 0.42
     let fontSize = Math.min(
       22,
-      Math.max(12, (prize.angleEnd - prize.angleStart) * radius * 0.12),
+      Math.max(11, (prize.angleEnd - prize.angleStart) * radius * 0.12),
     )
     ctx.font = `700 ${fontSize}px Outfit, sans-serif`
 
+    // Split unit slices: label name only (stock shown in panel)
     const qtySuffix =
-      showQuantity && prize.probability > 0 ? ` ×${prize.probability}` : ''
+      showQuantity && !hasSharedSources && prize.probability > 0
+        ? ` ×${prize.probability}`
+        : ''
     let text = `${prize.name}${qtySuffix}`
     while (ctx.measureText(text).width > maxWidth && fontSize > 10) {
       fontSize -= 1

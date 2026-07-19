@@ -16,12 +16,14 @@ import {
   MAX_SPIN_DURATION_MS,
   MIN_SPIN_DURATION_MS,
   normalizeAngle,
+  randomIntInclusive,
+  randomUnit,
   sampleSpinParams,
 } from '../engine/angles'
 import { consumePrizeStock, totalPrizeStock } from '../engine/inventory'
 import { preparePrizes, selectPrizeIndex } from '../engine/probability'
 import { playTick } from '../engine/audio'
-import { startSpin } from '../engine/spin'
+import { startFreeSpin, startSpin } from '../engine/spin'
 import { loadState, saveState } from '../storage/localStore'
 import type {
   HistoryEntry,
@@ -42,6 +44,8 @@ interface WheelState {
   spinDurationMs: number
   pendingPerson: NameInput | null
   prizeSpinning: boolean
+  /** Prize wheel is in free-spin awaiting manual stop. */
+  prizeFreeSpinning: boolean
   nameSpinning: boolean
   prizeRotation: number
   nameRotation: number
@@ -51,6 +55,8 @@ interface WheelState {
   lastPersonName: string | null
   showWinModal: boolean
   showNameModal: boolean
+  /** Debug: allow drawing another name while pendingPerson is set. */
+  debugAllowNameRedraw: boolean
 }
 
 type Action =
@@ -65,7 +71,7 @@ type Action =
   | { type: 'APPLY_NAME_PRESET'; presetId: string }
   | { type: 'SET_MUTED'; muted: boolean }
   | { type: 'SET_SPIN_DURATION'; ms: number }
-  | { type: 'SET_PRIZE_SPINNING'; spinning: boolean }
+  | { type: 'SET_PRIZE_SPINNING'; spinning: boolean; free?: boolean }
   | { type: 'SET_NAME_SPINNING'; spinning: boolean }
   | { type: 'SET_PRIZE_ROTATION'; rotation: number }
   | { type: 'SET_NAME_ROTATION'; rotation: number }
@@ -83,6 +89,7 @@ type Action =
   | { type: 'CLOSE_MODAL' }
   | { type: 'CLOSE_NAME_MODAL' }
   | { type: 'CLEAR_HISTORY' }
+  | { type: 'SET_DEBUG_ALLOW_NAME_REDRAW'; enabled: boolean }
 
 function createId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
@@ -198,7 +205,11 @@ function reducer(state: WheelState, action: Action): WheelState {
         ),
       }
     case 'SET_PRIZE_SPINNING':
-      return { ...state, prizeSpinning: action.spinning }
+      return {
+        ...state,
+        prizeSpinning: action.spinning,
+        prizeFreeSpinning: action.spinning ? Boolean(action.free) : false,
+      }
     case 'SET_NAME_SPINNING':
       return { ...state, nameSpinning: action.spinning }
     case 'SET_PRIZE_ROTATION':
@@ -222,6 +233,7 @@ function reducer(state: WheelState, action: Action): WheelState {
       return {
         ...state,
         prizeSpinning: false,
+        prizeFreeSpinning: false,
         prizeInputs: action.nextPrizes,
         pendingPerson: null,
         lastWinner: action.winner,
@@ -239,6 +251,8 @@ function reducer(state: WheelState, action: Action): WheelState {
       return { ...state, showNameModal: false }
     case 'CLEAR_HISTORY':
       return { ...state, history: [] }
+    case 'SET_DEBUG_ALLOW_NAME_REDRAW':
+      return { ...state, debugAllowNameRedraw: action.enabled }
     default:
       return state
   }
@@ -250,6 +264,7 @@ interface WheelContextValue {
   nameSectors: PrizeItem[]
   totalStock: number
   canSpinPrize: boolean
+  canStopPrize: boolean
   canSpinName: boolean
   addPrize: (name: string, quantity: number) => void
   updatePrize: (id: string, name: string, quantity: number) => void
@@ -262,7 +277,11 @@ interface WheelContextValue {
   applyNamePreset: (presetId: string) => void
   setMuted: (muted: boolean) => void
   setSpinDuration: (ms: number) => void
+  setDebugAllowNameRedraw: (enabled: boolean) => void
+  /** Start free-spin (awaiting manual stop). */
   spinPrize: () => void
+  /** Manual stop → decelerate + random extra spins + fair pick. */
+  stopPrize: () => void
   spinName: () => void
   closeModal: () => void
   closeNameModal: () => void
@@ -283,6 +302,7 @@ function createInitialState(): WheelState {
     spinDurationMs: saved.spinDurationMs ?? DEFAULT_SPIN_DURATION_MS,
     pendingPerson: null,
     prizeSpinning: false,
+    prizeFreeSpinning: false,
     nameSpinning: false,
     prizeRotation: 0,
     nameRotation: 0,
@@ -292,6 +312,7 @@ function createInitialState(): WheelState {
     lastPersonName: null,
     showWinModal: false,
     showNameModal: false,
+    debugAllowNameRedraw: false,
   }
 }
 
@@ -397,14 +418,22 @@ export function WheelProvider({ children }: { children: ReactNode }) {
   )
 
   const busy = state.prizeSpinning || state.nameSpinning
-  const canSpinName = state.nameInputs.length >= 1 && !busy
+  const canSpinName =
+    state.nameInputs.length >= 1 &&
+    !busy &&
+    (!state.pendingPerson || state.debugAllowNameRedraw)
   const canSpinPrize =
-    prizes.length >= 1 && totalStock >= 1 && !!state.pendingPerson && !busy
+    prizes.length >= 1 &&
+    totalStock >= 1 &&
+    !!state.pendingPerson &&
+    !busy
+  const canStopPrize = state.prizeFreeSpinning
 
   const spinName = useCallback(() => {
     const sectors = namesRef.current
     const inputs = nameInputsRef.current
     if (sectors.length < 1 || state.prizeSpinning || state.nameSpinning) return
+    if (pendingRef.current && !state.debugAllowNameRedraw) return
 
     const index = selectPrizeIndex(sectors)
     const winnerSector = sectors[index]
@@ -453,8 +482,9 @@ export function WheelProvider({ children }: { children: ReactNode }) {
         cancelNameRef.current = null
       },
     })
-  }, [state.prizeSpinning, state.nameSpinning])
+  }, [state.prizeSpinning, state.nameSpinning, state.debugAllowNameRedraw])
 
+  /** Start continuous free-spin; wait for stopPrize(). */
   const spinPrize = useCallback(() => {
     const currentPrizes = prizesRef.current
     const person = pendingRef.current
@@ -467,22 +497,66 @@ export function WheelProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    const index = selectPrizeIndex(currentPrizes)
+    dispatch({ type: 'SET_PRIZE_SPINNING', spinning: true, free: true })
+    lastPrizeBoundaryRef.current = -1
+    cancelPrizeRef.current?.()
+
+    cancelPrizeRef.current = startFreeSpin({
+      from: prizeRotationRef.current,
+      velocity: 16,
+      onUpdate: (rotation) => {
+        dispatch({ type: 'SET_PRIZE_ROTATION', rotation })
+        const local = localAngleUnderPointer(rotation)
+        const boundaryIndex = findSectorIndex(prizesRef.current, local)
+        if (
+          lastPrizeBoundaryRef.current !== -1 &&
+          lastPrizeBoundaryRef.current !== boundaryIndex
+        ) {
+          if (playTick()) {
+            dispatch({ type: 'SET_PRIZE_POINTER_NUDGE', nudge: 10 })
+            window.setTimeout(() => {
+              dispatch({ type: 'SET_PRIZE_POINTER_NUDGE', nudge: 0 })
+            }, 60)
+          }
+        }
+        lastPrizeBoundaryRef.current = boundaryIndex
+      },
+    })
+  }, [state.prizeSpinning, state.nameSpinning])
+
+  /** Manual stop: fair pick + decelerate with extra random spins. */
+  const stopPrize = useCallback(() => {
+    if (!state.prizeFreeSpinning) return
+    const currentPrizes = prizesRef.current
+    const person = pendingRef.current
+    if (currentPrizes.length < 1 || !person) return
+
+    cancelPrizeRef.current?.()
+    cancelPrizeRef.current = null
+
+    const index = selectPrizeIndex(currentPrizes, randomUnit)
     const winner = currentPrizes[index]
     if (!winner) return
 
-    const { extraSpins, durationMs } = sampleSpinParams(durationRef.current)
+    const sampled = sampleSpinParams(durationRef.current, randomUnit)
+    const bonusSpins = randomIntInclusive(2, 6, randomUnit)
+    const extraSpins = sampled.extraSpins + bonusSpins
+    const durationMs = Math.min(
+      MAX_SPIN_DURATION_MS,
+      sampled.durationMs + bonusSpins * 200,
+    )
+
     const { finalRotation } = computeTargetRotation(
       winner.angleStart,
       winner.angleEnd,
       prizeRotationRef.current,
-      Math.random,
+      randomUnit,
       extraSpins,
     )
 
-    dispatch({ type: 'SET_PRIZE_SPINNING', spinning: true })
+    // Leave prizeSpinning true, exit free-spin phase
+    dispatch({ type: 'SET_PRIZE_SPINNING', spinning: true, free: false })
     lastPrizeBoundaryRef.current = -1
-    cancelPrizeRef.current?.()
 
     cancelPrizeRef.current = startSpin({
       from: prizeRotationRef.current,
@@ -507,16 +581,18 @@ export function WheelProvider({ children }: { children: ReactNode }) {
       },
       onComplete: (rotation) => {
         dispatch({ type: 'SET_PRIZE_ROTATION', rotation: normalizeAngle(rotation) })
+        const stockId = winner.sourceId || winner.id
         const nextPrizes = consumeStockRef.current
-          ? consumePrizeStock(prizeInputsRef.current, winner.id)
+          ? consumePrizeStock(prizeInputsRef.current, stockId)
           : prizeInputsRef.current
+        const share = winner.parentNormalized ?? winner.normalized
         const entry: HistoryEntry = {
           id: createId(),
           time: Date.now(),
-          prizeId: winner.id,
+          prizeId: stockId,
           prizeName: winner.name,
           personName: person.name,
-          probabilityPercent: Math.round(winner.normalized * 1000) / 10,
+          probabilityPercent: Math.round(share * 1000) / 10,
         }
         dispatch({
           type: 'PRIZE_SPIN_DONE',
@@ -528,7 +604,7 @@ export function WheelProvider({ children }: { children: ReactNode }) {
         cancelPrizeRef.current = null
       },
     })
-  }, [state.prizeSpinning, state.nameSpinning])
+  }, [state.prizeFreeSpinning])
 
   useEffect(() => {
     return () => {
@@ -544,6 +620,7 @@ export function WheelProvider({ children }: { children: ReactNode }) {
       nameSectors,
       totalStock,
       canSpinPrize,
+      canStopPrize,
       canSpinName,
       addPrize: (name, quantity) =>
         dispatch({ type: 'ADD_PRIZE', name, quantity }),
@@ -559,7 +636,10 @@ export function WheelProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'APPLY_NAME_PRESET', presetId }),
       setMuted: (muted) => dispatch({ type: 'SET_MUTED', muted }),
       setSpinDuration: (ms) => dispatch({ type: 'SET_SPIN_DURATION', ms }),
+      setDebugAllowNameRedraw: (enabled) =>
+        dispatch({ type: 'SET_DEBUG_ALLOW_NAME_REDRAW', enabled }),
       spinPrize,
+      stopPrize,
       spinName,
       closeModal: () => dispatch({ type: 'CLOSE_MODAL' }),
       closeNameModal: () => dispatch({ type: 'CLOSE_NAME_MODAL' }),
@@ -571,8 +651,10 @@ export function WheelProvider({ children }: { children: ReactNode }) {
       nameSectors,
       totalStock,
       canSpinPrize,
+      canStopPrize,
       canSpinName,
       spinPrize,
+      stopPrize,
       spinName,
     ],
   )

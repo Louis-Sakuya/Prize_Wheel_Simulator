@@ -11,17 +11,20 @@ export function ControlPanel() {
     prizes,
     totalStock,
     canSpinPrize,
+    canStopPrize,
     addPrize,
     updatePrize,
     removePrize,
     setMode,
     applyPreset,
     spinPrize,
+    stopPrize,
   } = useWheel()
 
   const [name, setName] = useState('')
   const [quantity, setQuantity] = useState(1)
   const busy = state.prizeSpinning || state.nameSpinning
+  const decelerating = state.prizeSpinning && !state.prizeFreeSpinning
 
   const onAdd = (e: FormEvent) => {
     e.preventDefault()
@@ -65,16 +68,19 @@ export function ControlPanel() {
           pointerNudge={state.prizePointerNudge}
           maxSize={400}
           colors={DEFAULT_COLORS}
-          showQuantity={state.consumeStock || state.probabilityMode === 'custom'}
+          showQuantity={
+            state.consumeStock && state.probabilityMode === 'equal'
+          }
         />
       </div>
 
-      {prizes.length > 0 && (state.consumeStock || state.probabilityMode === 'custom') && (
+      {state.prizeInputs.length > 0 &&
+        (state.consumeStock || state.probabilityMode === 'custom') && (
         <div
           className="flex flex-wrap gap-1.5 rounded-xl px-2.5 py-2"
           style={{ background: 'rgba(26, 18, 16, 0.45)' }}
         >
-          {prizes.map((prize) => (
+          {state.prizeInputs.map((prize) => (
             <span
               key={prize.id}
               className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold"
@@ -87,30 +93,47 @@ export function ControlPanel() {
               </span>
             </span>
           ))}
-          {state.consumeStock && (
-            <span
-              className="ml-auto self-center text-xs tabular-nums"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              合计 {totalStock} 份
-            </span>
-          )}
+          <span
+            className="ml-auto self-center text-xs tabular-nums"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            合计 {totalStock} 份
+          </span>
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={spinPrize}
-        disabled={!canSpinPrize}
-        className="w-full shrink-0 rounded-xl px-4 py-2.5 text-base font-extrabold tracking-wide text-[#1a1210] shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:active:scale-100"
-        style={{
-          background: 'linear-gradient(135deg, var(--accent), var(--accent-hot))',
-        }}
-      >
-        {state.prizeSpinning ? '抽奖中…' : '开始抽奖'}
-      </button>
+      {state.prizeFreeSpinning ? (
+        <button
+          type="button"
+          onClick={stopPrize}
+          disabled={!canStopPrize}
+          className="w-full shrink-0 rounded-xl px-4 py-2.5 text-base font-extrabold tracking-wide text-[#1a1210] shadow-lg transition hover:brightness-110 active:scale-[0.98]"
+          style={{
+            background: 'linear-gradient(135deg, #ff6b3d, #d94f3d)',
+          }}
+        >
+          停止
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={spinPrize}
+          disabled={!canSpinPrize}
+          className="w-full shrink-0 rounded-xl px-4 py-2.5 text-base font-extrabold tracking-wide text-[#1a1210] shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:active:scale-100"
+          style={{
+            background: 'linear-gradient(135deg, var(--accent), var(--accent-hot))',
+          }}
+        >
+          {decelerating ? '减速开奖中…' : '开始抽奖'}
+        </button>
+      )}
 
-      {!state.pendingPerson && (
+      {state.prizeFreeSpinning && (
+        <p className="text-center text-sm text-amber-200">
+          转动中 — 点击「停止」后减速并随机开奖
+        </p>
+      )}
+      {!state.pendingPerson && !state.prizeSpinning && (
         <p className="text-center text-sm text-amber-300">请先抽取人名，再抽奖品</p>
       )}
       {totalStock < 1 && (
@@ -206,19 +229,22 @@ export function ControlPanel() {
         </form>
 
         <ul className="flex max-h-52 flex-col gap-2 overflow-y-auto pr-1">
-          {prizes.map((prize) => {
-            const input = state.prizeInputs.find((p) => p.id === prize.id)
+          {state.prizeInputs.map((input) => {
+            const share =
+              state.probabilityMode === 'equal'
+                ? 1 / Math.max(1, state.prizeInputs.length)
+                : (Number(input.probability) || 0) / Math.max(1, totalStock)
             return (
               <li
-                key={prize.id}
+                key={input.id}
                 className="flex flex-col gap-2 rounded-xl p-3 sm:flex-row sm:items-center"
                 style={{ background: 'var(--bg-panel)' }}
               >
                 <input
-                  value={input?.name ?? prize.name}
+                  value={input.name}
                   disabled={busy}
                   onChange={(e) =>
-                    updatePrize(prize.id, e.target.value, input?.probability ?? 1)
+                    updatePrize(input.id!, e.target.value, input.probability)
                   }
                   className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#1a1210]/50 px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-amber-400/40"
                 />
@@ -227,14 +253,10 @@ export function ControlPanel() {
                     type="number"
                     min={1}
                     step={1}
-                    value={input?.probability ?? 1}
+                    value={input.probability}
                     disabled={busy}
                     onChange={(e) =>
-                      updatePrize(
-                        prize.id,
-                        input?.name ?? prize.name,
-                        Number(e.target.value),
-                      )
+                      updatePrize(input.id!, input.name, Number(e.target.value))
                     }
                     className="w-20 rounded-lg border border-white/10 bg-[#1a1210]/50 px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-amber-400/40"
                     title="剩余数量"
@@ -244,12 +266,12 @@ export function ControlPanel() {
                     style={{ color: 'var(--accent)' }}
                     title="归一化后占比"
                   >
-                    {(prize.normalized * 100).toFixed(1)}%
+                    {(share * 100).toFixed(1)}%
                   </span>
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => removePrize(prize.id)}
+                    onClick={() => removePrize(input.id!)}
                     className="rounded-lg px-2 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-500/20"
                   >
                     删除

@@ -2,11 +2,18 @@ export type ProbabilityMode = 'equal' | 'custom'
 
 export interface PrizeItem {
   id: string
+  /**
+   * Logical prize id for stock / color grouping.
+   * When custom weights are split into unit slices, many slices share one sourceId.
+   */
+  sourceId: string
   name: string
   /** Remaining quantity / weight. */
   probability: number
-  /** Normalized share in [0, 1] after processing. */
+  /** Normalized share of this sector slice in [0, 1]. */
   normalized: number
+  /** Parent prize total share (for history display). */
+  parentNormalized: number
   /** Wheel-local angle start (radians, 0 = top, clockwise). */
   angleStart: number
   /** Wheel-local angle end (radians, 0 = top, clockwise). */

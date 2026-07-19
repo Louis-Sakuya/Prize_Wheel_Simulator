@@ -29,7 +29,6 @@ export function assignSectorColors(count: number, palette: string[]): string[] {
     result.push(pool[0]!)
   }
 
-  // Last-chance fix: first and last still match on a circle
   if (count > 2 && result[0] === result[count - 1]) {
     const prev = result[count - 2]!
     const first = result[0]!
@@ -45,4 +44,25 @@ export function assignSectorColors(count: number, palette: string[]): string[] {
   }
 
   return result
+}
+
+/**
+ * Same sourceId (logical prize) → same color.
+ * Unique sources first get distinct palette colors; slices inherit.
+ */
+export function assignColorsBySourceId(
+  sourceIds: string[],
+  palette: string[],
+): string[] {
+  if (sourceIds.length === 0) return []
+  const unique: string[] = []
+  for (const id of sourceIds) {
+    if (!unique.includes(id)) unique.push(id)
+  }
+  const uniqueColors = assignSectorColors(unique.length, palette)
+  const map = new Map<string, string>()
+  unique.forEach((id, i) => {
+    map.set(id, uniqueColors[i]!)
+  })
+  return sourceIds.map((id) => map.get(id) ?? palette[0] ?? '#888888')
 }

@@ -14,6 +14,7 @@ export function NamePanel() {
     removeName,
     applyNamePreset,
     spinName,
+    setDebugAllowNameRedraw,
   } = useWheel()
 
   const [name, setName] = useState('')
@@ -59,7 +60,11 @@ export function NamePanel() {
           background: 'linear-gradient(135deg, #5ba8d8, #3d6bb3)',
         }}
       >
-        {state.nameSpinning ? '抽取中…' : '抽取人名'}
+        {state.nameSpinning
+          ? '抽取中…'
+          : state.pendingPerson && !state.debugAllowNameRedraw
+            ? '等待抽奖…'
+            : '抽取人名'}
       </button>
 
       {state.pendingPerson && (
@@ -74,11 +79,33 @@ export function NamePanel() {
           <span className="text-base font-bold" style={{ color: 'var(--accent)' }}>
             {state.pendingPerson.name}
           </span>
+          {!state.debugAllowNameRedraw && (
+            <span className="mt-0.5 block text-xs" style={{ color: 'var(--text-muted)' }}>
+              抽奖完成前无法再次抽取人名
+            </span>
+          )}
         </div>
       )}
 
       <div className="shrink-0">
       <CollapsibleSettings title="人名设置">
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm"
+          style={{ background: 'var(--bg-panel)' }}
+        >
+          <span>
+            <span className="font-semibold">Debug：允许重复抽人名</span>
+            <span className="mt-0.5 block text-xs" style={{ color: 'var(--text-muted)' }}>
+              开启后，待配对状态下仍可再次抽取人名
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={state.debugAllowNameRedraw}
+            onChange={(e) => setDebugAllowNameRedraw(e.target.checked)}
+            className="h-4 w-4 accent-amber-400"
+          />
+        </label>
+
         <div>
           <label className="mb-2 block text-sm font-semibold">人名预设</label>
           <div className="flex flex-wrap gap-2">
