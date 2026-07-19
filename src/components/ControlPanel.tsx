@@ -124,7 +124,7 @@ export function ControlPanel() {
             background: 'linear-gradient(135deg, var(--accent), var(--accent-hot))',
           }}
         >
-          {decelerating ? '减速开奖中…' : '开始抽奖'}
+          {decelerating ? '开奖中…' : '开始抽奖'}
         </button>
       )}
 

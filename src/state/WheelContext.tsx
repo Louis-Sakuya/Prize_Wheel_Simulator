@@ -23,7 +23,12 @@ import {
 import { consumePrizeStock, totalPrizeStock } from '../engine/inventory'
 import { preparePrizes, selectPrizeIndex } from '../engine/probability'
 import { playTick } from '../engine/audio'
-import { startFreeSpin, startSpin } from '../engine/spin'
+import {
+  PRIZE_FREE_SPIN_VELOCITY,
+  startDecelerateSpin,
+  startFreeSpin,
+  startSpin,
+} from '../engine/spin'
 import { loadState, saveState } from '../storage/localStore'
 import type {
   HistoryEntry,
@@ -503,7 +508,7 @@ export function WheelProvider({ children }: { children: ReactNode }) {
 
     cancelPrizeRef.current = startFreeSpin({
       from: prizeRotationRef.current,
-      velocity: 16,
+      velocity: PRIZE_FREE_SPIN_VELOCITY,
       onUpdate: (rotation) => {
         dispatch({ type: 'SET_PRIZE_ROTATION', rotation })
         const local = localAngleUnderPointer(rotation)
@@ -538,13 +543,9 @@ export function WheelProvider({ children }: { children: ReactNode }) {
     const winner = currentPrizes[index]
     if (!winner) return
 
-    const sampled = sampleSpinParams(durationRef.current, randomUnit)
-    const bonusSpins = randomIntInclusive(2, 6, randomUnit)
-    const extraSpins = sampled.extraSpins + bonusSpins
-    const durationMs = Math.min(
-      MAX_SPIN_DURATION_MS,
-      sampled.durationMs + bonusSpins * 200,
-    )
+    // Extra revolutions after stop; duration is derived so start speed
+    // matches free-spin (no sudden acceleration).
+    const extraSpins = randomIntInclusive(5, 9, randomUnit)
 
     const { finalRotation } = computeTargetRotation(
       winner.angleStart,
@@ -558,10 +559,11 @@ export function WheelProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'SET_PRIZE_SPINNING', spinning: true, free: false })
     lastPrizeBoundaryRef.current = -1
 
-    cancelPrizeRef.current = startSpin({
+    cancelPrizeRef.current = startDecelerateSpin({
       from: prizeRotationRef.current,
       to: finalRotation,
-      durationMs,
+      initialVelocity: PRIZE_FREE_SPIN_VELOCITY,
+      power: 5,
       onUpdate: (rotation) => {
         dispatch({ type: 'SET_PRIZE_ROTATION', rotation })
         const local = localAngleUnderPointer(rotation)
