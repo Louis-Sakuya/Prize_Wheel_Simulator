@@ -1,3 +1,5 @@
+import { getAudioSettings, scaleGain } from './audioSettings'
+
 let sharedCtx: AudioContext | null = null
 let lastTickAt = 0
 
@@ -22,25 +24,32 @@ function getSharedAudioContext(): AudioContext | null {
   }
 }
 
+function isSilent(): boolean {
+  const { muted, volume } = getAudioSettings()
+  return muted || volume <= 0
+}
+
 /**
  * Short wheel tick. Reuses one AudioContext and rate-limits plays
  * so dense sector crossings stay smooth.
  * @returns whether a tick was actually scheduled
  */
-export function playTick(muted: boolean): boolean {
-  if (muted) return false
+export function playTick(mutedOverride?: boolean): boolean {
+  if (mutedOverride === true || isSilent()) return false
   const now = performance.now()
   if (now - lastTickAt < TICK_COOLDOWN_MS) return false
   lastTickAt = now
 
   const ctx = getSharedAudioContext()
   if (!ctx) return false
+  const level = scaleGain(0.035)
+  if (level <= 0) return false
   try {
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
     osc.type = 'square'
     osc.frequency.value = 880
-    gain.gain.value = 0.035
+    gain.gain.value = level
     osc.connect(gain)
     gain.connect(ctx.destination)
     const t = ctx.currentTime
@@ -55,13 +64,17 @@ export function playTick(muted: boolean): boolean {
 
 /** Single low kick / drum hit for suspense beds, routed through `out`. */
 function playKickHit(ctx: AudioContext, when: number, out: AudioNode): void {
+  const kickLevel = scaleGain(0.22)
+  const clickLevel = scaleGain(0.06)
+  if (kickLevel <= 0 && clickLevel <= 0) return
+
   const osc = ctx.createOscillator()
   const gain = ctx.createGain()
   osc.type = 'sine'
   osc.frequency.setValueAtTime(140, when)
   osc.frequency.exponentialRampToValueAtTime(45, when + 0.12)
   gain.gain.setValueAtTime(0.0001, when)
-  gain.gain.exponentialRampToValueAtTime(0.22, when + 0.008)
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, kickLevel), when + 0.008)
   gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.22)
   osc.connect(gain)
   gain.connect(out)
@@ -73,7 +86,7 @@ function playKickHit(ctx: AudioContext, when: number, out: AudioNode): void {
   click.type = 'triangle'
   click.frequency.value = 220
   cGain.gain.setValueAtTime(0.0001, when)
-  cGain.gain.exponentialRampToValueAtTime(0.06, when + 0.004)
+  cGain.gain.exponentialRampToValueAtTime(Math.max(0.0001, clickLevel), when + 0.004)
   cGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.05)
   click.connect(cGain)
   cGain.connect(out)
@@ -85,20 +98,23 @@ function playKickHit(ctx: AudioContext, when: number, out: AudioNode): void {
  * Suspense drum bed for grand-prize spin: starts spacious, accelerates, then eases.
  * Returns a cancel function that instantly mutes remaining hits.
  */
-export function startSuspenseDrums(durationMs: number, muted: boolean): () => void {
-  if (muted) return () => {}
+export function startSuspenseDrums(
+  durationMs: number,
+  mutedOverride?: boolean,
+): () => void {
+  if (mutedOverride === true || isSilent()) return () => {}
   const ctx = getSharedAudioContext()
   if (!ctx) return () => {}
 
   const master = ctx.createGain()
-  master.gain.value = 1
+  // Base master was tuned to 3 at default volume; scale with slider.
+  master.gain.value = scaleGain(3)
   master.connect(ctx.destination)
 
   const t0 = ctx.currentTime
   const totalSec = Math.max(2, durationMs / 1000)
   const endSec = totalSec * 0.92
 
-  // Beat schedule: slow → fast → slightly slower near the end
   const beats: number[] = []
   let t = 0.05
   let interval = 0.62
@@ -134,13 +150,17 @@ export function startSuspenseDrums(durationMs: number, muted: boolean): () => vo
 }
 
 /** Rising fanfare for special-prize reveal. */
-export function playGrandFanfare(muted: boolean): void {
-  if (muted) return
+export function playGrandFanfare(mutedOverride?: boolean): void {
+  if (mutedOverride === true || isSilent()) return
   const ctx = getSharedAudioContext()
   if (!ctx) return
   try {
     const t0 = ctx.currentTime
     const notes = [523.25, 659.25, 783.99, 1046.5]
+    const noteLevel = scaleGain(0.12)
+    const shimmerLevel = scaleGain(0.06)
+    if (noteLevel <= 0) return
+
     notes.forEach((freq, i) => {
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
@@ -148,19 +168,20 @@ export function playGrandFanfare(muted: boolean): void {
       osc.frequency.value = freq
       const start = t0 + i * 0.12
       gain.gain.setValueAtTime(0.0001, start)
-      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.04)
+      gain.gain.exponentialRampToValueAtTime(noteLevel, start + 0.04)
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45)
       osc.connect(gain)
       gain.connect(ctx.destination)
       osc.start(start)
       osc.stop(start + 0.5)
     })
+    if (shimmerLevel <= 0) return
     const shimmer = ctx.createOscillator()
     const sGain = ctx.createGain()
     shimmer.type = 'sine'
     shimmer.frequency.value = 1318.5
     sGain.gain.setValueAtTime(0.0001, t0 + 0.35)
-    sGain.gain.exponentialRampToValueAtTime(0.06, t0 + 0.5)
+    sGain.gain.exponentialRampToValueAtTime(shimmerLevel, t0 + 0.5)
     sGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.4)
     shimmer.connect(sGain)
     sGain.connect(ctx.destination)

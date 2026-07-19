@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { BUILTIN_PRESETS } from '../data/presets'
 import { useWheel } from '../state/WheelContext'
+import { AudioSettingsButton } from './AudioSettingsButton'
 import { CollapsibleSettings } from './CollapsibleSettings'
 import { DEFAULT_COLORS, WheelView } from './WheelCanvas'
 
@@ -15,7 +16,6 @@ export function ControlPanel() {
     removePrize,
     setMode,
     applyPreset,
-    setMuted,
     spinPrize,
   } = useWheel()
 
@@ -148,14 +148,9 @@ export function ControlPanel() {
               按数量
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setMuted(!state.muted)}
-            className="ml-auto rounded-lg px-3 py-1.5 text-sm"
-            style={{ background: 'var(--bg-panel)' }}
-          >
-            {state.muted ? '音效：关' : '音效：开'}
-          </button>
+          <div className="ml-auto">
+            <AudioSettingsButton />
+          </div>
         </div>
 
         <div>

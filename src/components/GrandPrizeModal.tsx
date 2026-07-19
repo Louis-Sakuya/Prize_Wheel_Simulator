@@ -29,16 +29,15 @@ const FIREWORKS_MS = 10000
 
 interface GrandPrizeModalProps {
   name: string
-  muted: boolean
   onClose: () => void
 }
 
-export function GrandPrizeModal({ name, muted, onClose }: GrandPrizeModalProps) {
+export function GrandPrizeModal({ name, onClose }: GrandPrizeModalProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
-    playGrandFanfare(muted)
-  }, [name, muted])
+    playGrandFanfare()
+  }, [name])
 
   useEffect(() => {
     const canvas = canvasRef.current

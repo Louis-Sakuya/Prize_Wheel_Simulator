@@ -437,7 +437,7 @@ export function WheelProvider({ children }: { children: ReactNode }) {
           lastNameBoundaryRef.current !== -1 &&
           lastNameBoundaryRef.current !== boundaryIndex
         ) {
-          if (playTick(mutedRef.current)) {
+          if (playTick()) {
             dispatch({ type: 'SET_NAME_POINTER_NUDGE', nudge: 10 })
             window.setTimeout(() => {
               dispatch({ type: 'SET_NAME_POINTER_NUDGE', nudge: 0 })
@@ -496,7 +496,7 @@ export function WheelProvider({ children }: { children: ReactNode }) {
           lastPrizeBoundaryRef.current !== -1 &&
           lastPrizeBoundaryRef.current !== boundaryIndex
         ) {
-          if (playTick(mutedRef.current)) {
+          if (playTick()) {
             dispatch({ type: 'SET_PRIZE_POINTER_NUDGE', nudge: 10 })
             window.setTimeout(() => {
               dispatch({ type: 'SET_PRIZE_POINTER_NUDGE', nudge: 0 })

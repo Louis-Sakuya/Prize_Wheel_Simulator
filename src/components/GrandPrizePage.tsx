@@ -13,6 +13,7 @@ import { playTick, startSuspenseDrums } from '../engine/audio'
 import { preparePrizes, selectPrizeIndex } from '../engine/probability'
 import { startSpin } from '../engine/spin'
 import type { NameInput } from '../types/prize'
+import { AudioSettingsButton } from './AudioSettingsButton'
 import { CollapsibleSettings } from './CollapsibleSettings'
 import { GrandPrizeModal } from './GrandPrizeModal'
 import { NAME_COLORS, WheelView } from './WheelCanvas'
@@ -67,7 +68,6 @@ export function GrandPrizePage({ onBack }: GrandPrizePageProps) {
   const [rotation, setRotation] = useState(randomWheelAngle)
   const [pointerNudge, setPointerNudge] = useState(0)
   const [spinning, setSpinning] = useState(false)
-  const [muted, setMuted] = useState(false)
   const [winnerName, setWinnerName] = useState<string | null>(null)
   const [addValue, setAddValue] = useState('')
 
@@ -76,7 +76,6 @@ export function GrandPrizePage({ onBack }: GrandPrizePageProps) {
   const rotationRef = useRef(0)
   const lastBoundaryRef = useRef(-1)
   const namesRef = useRef(names)
-  const mutedRef = useRef(muted)
 
   useEffect(() => {
     rotationRef.current = rotation
@@ -84,9 +83,6 @@ export function GrandPrizePage({ onBack }: GrandPrizePageProps) {
   useEffect(() => {
     namesRef.current = names
   }, [names])
-  useEffect(() => {
-    mutedRef.current = muted
-  }, [muted])
 
   useEffect(() => {
     try {
@@ -146,7 +142,7 @@ export function GrandPrizePage({ onBack }: GrandPrizePageProps) {
     lastBoundaryRef.current = -1
     cancelRef.current?.()
     stopDrumsRef.current?.()
-    stopDrumsRef.current = startSuspenseDrums(durationMs, mutedRef.current)
+    stopDrumsRef.current = startSuspenseDrums(durationMs)
 
     cancelRef.current = startSpin({
       from: rotationRef.current,
@@ -164,7 +160,7 @@ export function GrandPrizePage({ onBack }: GrandPrizePageProps) {
           }
         }
         if (lastBoundaryRef.current !== -1 && lastBoundaryRef.current !== boundary) {
-          if (playTick(mutedRef.current)) {
+          if (playTick()) {
             setPointerNudge(10)
             window.setTimeout(() => setPointerNudge(0), 60)
           }
@@ -208,14 +204,7 @@ export function GrandPrizePage({ onBack }: GrandPrizePageProps) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setMuted((m) => !m)}
-            className="rounded-xl px-3 py-2 text-sm font-semibold"
-            style={{ background: 'var(--bg-elevated)' }}
-          >
-            {muted ? '音效：关' : '音效：开'}
-          </button>
+          <AudioSettingsButton className="rounded-xl px-3 py-2" />
           <button
             type="button"
             onClick={onBack}
@@ -350,11 +339,7 @@ export function GrandPrizePage({ onBack }: GrandPrizePageProps) {
       </main>
 
       {winnerName && (
-        <GrandPrizeModal
-          name={winnerName}
-          muted={muted}
-          onClose={() => setWinnerName(null)}
-        />
+        <GrandPrizeModal name={winnerName} onClose={() => setWinnerName(null)} />
       )}
     </div>
   )
