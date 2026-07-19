@@ -15,13 +15,13 @@ function MainShell({ onOpenGrand }: { onOpenGrand: () => void }) {
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-5">
         <div>
           <p
-            className="text-[10px] font-semibold uppercase tracking-[0.25em] sm:text-xs"
+            className="text-base font-semibold tracking-wide sm:text-lg md:text-xl"
             style={{ color: 'var(--accent)' }}
           >
-            Live Event Tool
+            2026吕安卿生日宴 祝爷爷生日快乐
           </p>
           <h1 className="brand mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Prize Wheel
+            幸运大转盘
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">

@@ -53,6 +53,86 @@ export function playTick(muted: boolean): boolean {
   }
 }
 
+/** Single low kick / drum hit for suspense beds, routed through `out`. */
+function playKickHit(ctx: AudioContext, when: number, out: AudioNode): void {
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.type = 'sine'
+  osc.frequency.setValueAtTime(140, when)
+  osc.frequency.exponentialRampToValueAtTime(45, when + 0.12)
+  gain.gain.setValueAtTime(0.0001, when)
+  gain.gain.exponentialRampToValueAtTime(0.22, when + 0.008)
+  gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.22)
+  osc.connect(gain)
+  gain.connect(out)
+  osc.start(when)
+  osc.stop(when + 0.25)
+
+  const click = ctx.createOscillator()
+  const cGain = ctx.createGain()
+  click.type = 'triangle'
+  click.frequency.value = 220
+  cGain.gain.setValueAtTime(0.0001, when)
+  cGain.gain.exponentialRampToValueAtTime(0.06, when + 0.004)
+  cGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.05)
+  click.connect(cGain)
+  cGain.connect(out)
+  click.start(when)
+  click.stop(when + 0.06)
+}
+
+/**
+ * Suspense drum bed for grand-prize spin: starts spacious, accelerates, then eases.
+ * Returns a cancel function that instantly mutes remaining hits.
+ */
+export function startSuspenseDrums(durationMs: number, muted: boolean): () => void {
+  if (muted) return () => {}
+  const ctx = getSharedAudioContext()
+  if (!ctx) return () => {}
+
+  const master = ctx.createGain()
+  master.gain.value = 1
+  master.connect(ctx.destination)
+
+  const t0 = ctx.currentTime
+  const totalSec = Math.max(2, durationMs / 1000)
+  const endSec = totalSec * 0.92
+
+  // Beat schedule: slow → fast → slightly slower near the end
+  const beats: number[] = []
+  let t = 0.05
+  let interval = 0.62
+  while (t < endSec) {
+    beats.push(t)
+    const progress = t / endSec
+    if (progress < 0.7) {
+      interval = Math.max(0.14, interval * 0.9)
+    } else {
+      interval = Math.min(0.38, interval * 1.08)
+    }
+    t += interval
+  }
+
+  try {
+    for (const beat of beats) {
+      playKickHit(ctx, t0 + beat, master)
+    }
+  } catch {
+    // ignore schedule failures
+  }
+
+  return () => {
+    try {
+      const now = ctx.currentTime
+      master.gain.cancelScheduledValues(now)
+      master.gain.setValueAtTime(master.gain.value, now)
+      master.gain.linearRampToValueAtTime(0, now + 0.05)
+    } catch {
+      // ignore
+    }
+  }
+}
+
 /** Rising fanfare for special-prize reveal. */
 export function playGrandFanfare(muted: boolean): void {
   if (muted) return

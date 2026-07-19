@@ -29,14 +29,29 @@ export function spinsForDuration(durationMs: number): number {
   return Math.round(20 + t * 8) // 4 … 10
 }
 
-function randomIntInclusive(
+export function randomIntInclusive(
   min: number,
   max: number,
   random: () => number = Math.random,
 ): number {
   const lo = Math.ceil(min)
   const hi = Math.floor(max)
+  if (hi < lo) return lo
   return lo + Math.floor(random() * (hi - lo + 1))
+}
+
+/** Stronger [0,1) sample for draws (falls back to Math.random). */
+export function randomUnit(): number {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      const buf = new Uint32Array(1)
+      crypto.getRandomValues(buf)
+      return buf[0]! / 0x100000000
+    }
+  } catch {
+    // fall through
+  }
+  return Math.random()
 }
 
 export interface SpinSample {

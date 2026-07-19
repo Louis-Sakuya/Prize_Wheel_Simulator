@@ -4,9 +4,12 @@ import {
   computeTargetRotation,
   localAngleUnderPointer,
   normalizeAngle,
+  randomIntInclusive,
+  randomUnit,
   sampleSpinParams,
+  TWO_PI,
 } from '../engine/angles'
-import { playTick } from '../engine/audio'
+import { playTick, startSuspenseDrums } from '../engine/audio'
 import { preparePrizes, selectPrizeIndex } from '../engine/probability'
 import { startSpin } from '../engine/spin'
 import type { NameInput } from '../types/prize'
@@ -54,9 +57,14 @@ interface GrandPrizePageProps {
   onBack: () => void
 }
 
+function randomWheelAngle(): number {
+  return randomUnit() * TWO_PI
+}
+
 export function GrandPrizePage({ onBack }: GrandPrizePageProps) {
   const [names, setNames] = useState<NameInput[]>(loadNames)
-  const [rotation, setRotation] = useState(0)
+  // 随机初始角，避免每次进入都从同一位置开始
+  const [rotation, setRotation] = useState(randomWheelAngle)
   const [pointerNudge, setPointerNudge] = useState(0)
   const [spinning, setSpinning] = useState(false)
   const [muted, setMuted] = useState(false)
@@ -64,6 +72,7 @@ export function GrandPrizePage({ onBack }: GrandPrizePageProps) {
   const [addValue, setAddValue] = useState('')
 
   const cancelRef = useRef<(() => void) | null>(null)
+  const stopDrumsRef = useRef<(() => void) | null>(null)
   const rotationRef = useRef(0)
   const lastBoundaryRef = useRef(-1)
   const namesRef = useRef(names)
@@ -88,7 +97,10 @@ export function GrandPrizePage({ onBack }: GrandPrizePageProps) {
   }, [names])
 
   useEffect(() => {
-    return () => cancelRef.current?.()
+    return () => {
+      cancelRef.current?.()
+      stopDrumsRef.current?.()
+    }
   }, [])
 
   const sectors = useMemo(
@@ -109,22 +121,32 @@ export function GrandPrizePage({ onBack }: GrandPrizePageProps) {
   const spin = useCallback(() => {
     const list = sectorsRef.current
     if (list.length < 1 || spinning) return
-    const index = selectPrizeIndex(list)
+
+    // 先按平分概率锁定得主（与初始角度无关，每人机会均等）
+    const index = selectPrizeIndex(list, randomUnit)
     const sector = list[index]
     if (!sector) return
 
-    const { extraSpins, durationMs } = sampleSpinParams(6000)
+    const sampled = sampleSpinParams(8000, randomUnit)
+    // 固定多转 10 圈 + 按名单人数再随机 0..(n-1) 圈，路径充分打散
+    const rosterBonus = randomIntInclusive(0, Math.max(0, list.length - 1), randomUnit)
+    const pathJitter = randomIntInclusive(0, 5, randomUnit)
+    const extraSpins = sampled.extraSpins + 10 + rosterBonus + pathJitter
+    const durationMs = Math.min(18000, sampled.durationMs + 4500 + rosterBonus * 180)
+
     const { finalRotation } = computeTargetRotation(
       sector.angleStart,
       sector.angleEnd,
       rotationRef.current,
-      Math.random,
+      randomUnit,
       extraSpins,
     )
 
     setSpinning(true)
     lastBoundaryRef.current = -1
     cancelRef.current?.()
+    stopDrumsRef.current?.()
+    stopDrumsRef.current = startSuspenseDrums(durationMs, mutedRef.current)
 
     cancelRef.current = startSpin({
       from: rotationRef.current,
@@ -150,6 +172,8 @@ export function GrandPrizePage({ onBack }: GrandPrizePageProps) {
         lastBoundaryRef.current = boundary
       },
       onComplete: (r) => {
+        stopDrumsRef.current?.()
+        stopDrumsRef.current = null
         setRotation(normalizeAngle(r))
         setSpinning(false)
         // 不减员：名单保持不变
@@ -250,14 +274,18 @@ export function GrandPrizePage({ onBack }: GrandPrizePageProps) {
                     key={preset.presetId}
                     type="button"
                     disabled={spinning}
-                    onClick={() =>
+                    onClick={() => {
                       setNames(
                         preset.items.map((item) => ({
                           ...item,
                           id: createId(),
                         })),
                       )
-                    }
+                      // 换名单时打乱轮盘起点，避免视觉上总从同一扇区开始
+                      const angle = randomWheelAngle()
+                      setRotation(angle)
+                      rotationRef.current = angle
+                    }}
                     className="rounded-lg px-3 py-1.5 text-sm font-medium transition hover:brightness-110"
                     style={{ background: 'var(--bg-panel)' }}
                   >
